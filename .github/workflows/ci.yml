@@ -17,5 +17,5 @@ jobs:
           echo "asmr-version=${{ steps.setup.outputs.asmr-version }}"
           echo "asmr-path=${{ steps.setup.outputs.asmr-path }}"
           asmr --version
-          asmrx --version
+          asmrx asff --version
           asff --version
