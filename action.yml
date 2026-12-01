@@ -1,0 +1,89 @@
+name: "Setup asmr"
+description: "Install asmr (zero-server x86_64 assembly package manager) and optionally asff (safety linter & formatter) in GitHub Actions"
+author: "asmrsh"
+branding:
+  icon: "cpu"
+  color: "gray-dark"
+
+inputs:
+  version:
+    description: "asmr release tag to install (e.g. 'v0.3.1' or 'latest')"
+    required: false
+    default: "latest"
+  install-asff:
+    description: "Also install asff (static safety checker & formatter) via `asmr install asff`"
+    required: false
+    default: "true"
+  sync:
+    description: "Automatically run `asmr sync` if `asmr.toml` is present in the workspace"
+    required: false
+    default: "false"
+  install-dir:
+    description: "Directory where asmr/asmrx/asff binaries are installed"
+    required: false
+    default: ""
+
+outputs:
+  asmr-version:
+    description: "Installed asmr version string"
+    value: ${{ steps.install.outputs.asmr-version }}
+  asmr-path:
+    description: "Absolute path to the installed asmr binary"
+    value: ${{ steps.install.outputs.asmr-path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install asmr
+      id: install
+      shell: bash
+      env:
+        ASMR_VERSION: ${{ inputs.version }}
+        ASMR_INSTALL_ASFF: ${{ inputs.install-asff }}
+        ASMR_AUTO_SYNC: ${{ inputs.sync }}
+        ASMR_INSTALL_DIR: ${{ inputs.install-dir }}
+      run: |
+        set -euo pipefail
+
+        if [ "$(uname -s)" != "Linux" ] || [ "$(uname -m)" != "x86_64" ]; then
+          echo "::error::asmr currently supports Linux x86_64 runners (detected $(uname -s)/$(uname -m))"
+          exit 1
+        fi
+
+        INSTALL_DIR="${ASMR_INSTALL_DIR:-$HOME/.local/bin}"
+        mkdir -p "$INSTALL_DIR"
+
+        if [ "$ASMR_VERSION" = "latest" ] || [ -z "$ASMR_VERSION" ]; then
+          URL="https://github.com/asmrsh/asmr/releases/latest/download/asmr-linux-x86_64"
+        else
+          TAG="$ASMR_VERSION"
+          case "$TAG" in
+            v*) ;;
+            *) TAG="v$TAG" ;;
+          esac
+          URL="https://github.com/asmrsh/asmr/releases/download/${TAG}/asmr-linux-x86_64"
+        fi
+
+        echo "Downloading asmr from $URL ..."
+        curl -fsSL --retry 3 --retry-delay 2 "$URL" -o "$INSTALL_DIR/asmr"
+        chmod +x "$INSTALL_DIR/asmr"
+        ln -sf asmr "$INSTALL_DIR/asmrx"
+
+        echo "$INSTALL_DIR" >> "$GITHUB_PATH"
+        export PATH="$INSTALL_DIR:$PATH"
+
+        VER=$("$INSTALL_DIR/asmr" --version | head -n1)
+        echo "Installed: $VER"
+        echo "asmr-version=$VER" >> "$GITHUB_OUTPUT"
+        echo "asmr-path=$INSTALL_DIR/asmr" >> "$GITHUB_OUTPUT"
+
+        if [ "$ASMR_INSTALL_ASFF" = "true" ]; then
+          echo "Installing asff via asmr install asff ..."
+          "$INSTALL_DIR/asmr" install asff
+          "$INSTALL_DIR/asff" --version
+        fi
+
+        if [ "$ASMR_AUTO_SYNC" = "true" ] && [ -f "asmr.toml" ]; then
+          echo "Running asmr sync ..."
+          "$INSTALL_DIR/asmr" sync
+        fi
