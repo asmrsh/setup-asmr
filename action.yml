@@ -19,7 +19,7 @@ inputs:
     required: false
     default: "false"
   install-dir:
-    description: "Directory where asmr/asmrx/asff binaries are installed"
+    description: "Directory where asmr/asmrsh/asmrx/asff binaries are installed"
     required: false
     default: ""
 
@@ -67,6 +67,7 @@ runs:
         echo "Downloading asmr from $URL ..."
         curl -fsSL --retry 3 --retry-delay 2 "$URL" -o "$INSTALL_DIR/asmr"
         chmod +x "$INSTALL_DIR/asmr"
+        ln -sfn asmr "$INSTALL_DIR/asmrsh"
         ln -sf asmr "$INSTALL_DIR/asmrx"
 
         echo "$INSTALL_DIR" >> "$GITHUB_PATH"

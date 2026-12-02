@@ -56,3 +56,7 @@ jobs:
 ## License
 
 MIT
+
+## Documentation
+
+[Project documentation](https://asmrsh.github.io/setup-asmr/) is generated from this repository.
